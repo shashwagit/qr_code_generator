@@ -1,0 +1,936 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>URL QR Code Generator</title>
+    <script src="jsQR.js"></script>
+    <script src="qrcode-generator.js"></script>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #18212f;
+        --muted: #667085;
+        --line: #d6dde8;
+        --panel: #ffffff;
+        --page: #f4f7fb;
+        --accent: #136f63;
+        --accent-strong: #0f5b51;
+        --danger: #b42318;
+        --shadow: 0 18px 45px rgba(19, 34, 56, 0.12);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", sans-serif;
+        color: var(--ink);
+        background:
+          linear-gradient(135deg, rgba(19, 111, 99, 0.12), transparent 32%),
+          linear-gradient(315deg, rgba(212, 139, 72, 0.14), transparent 30%),
+          var(--page);
+      }
+
+      main {
+        width: min(1120px, calc(100% - 32px));
+        min-height: 100vh;
+        margin: 0 auto;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+        gap: 28px;
+        align-items: center;
+        padding: 44px 0;
+      }
+
+      .intro h1 {
+        margin: 0 0 16px;
+        font-size: clamp(2.25rem, 5vw, 4.75rem);
+        line-height: 0.97;
+        letter-spacing: 0;
+      }
+
+      .intro p {
+        max-width: 620px;
+        margin: 0;
+        color: var(--muted);
+        font-size: 1.08rem;
+        line-height: 1.65;
+      }
+
+      .tool {
+        background: rgba(255, 255, 255, 0.9);
+        border: 1px solid rgba(214, 221, 232, 0.86);
+        border-radius: 8px;
+        box-shadow: var(--shadow);
+        padding: 22px;
+        backdrop-filter: blur(14px);
+      }
+
+      label {
+        display: block;
+        margin-bottom: 8px;
+        font-weight: 700;
+      }
+
+      .input-row {
+        display: grid;
+        gap: 10px;
+      }
+
+      input {
+        width: 100%;
+        min-height: 48px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 0 14px;
+        font: inherit;
+        color: var(--ink);
+        background: #fff;
+      }
+
+      input:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 4px rgba(19, 111, 99, 0.15);
+        outline: none;
+      }
+
+      .settings {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin-top: 16px;
+      }
+
+      .scan-panel {
+        margin-top: 18px;
+        padding-top: 18px;
+        border-top: 1px solid var(--line);
+      }
+
+      .scan-panel h2 {
+        margin: 0 0 10px;
+        font-size: 1rem;
+        line-height: 1.3;
+      }
+
+      .scan-controls {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 10px;
+        align-items: center;
+      }
+
+      .camera-controls {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-top: 10px;
+      }
+
+      .camera-preview {
+        width: 100%;
+        max-height: 240px;
+        margin-top: 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: #101828;
+        object-fit: cover;
+      }
+
+      .file-button {
+        display: grid;
+        place-items: center;
+        min-height: 44px;
+        margin: 0;
+        border-radius: 6px;
+        color: var(--ink);
+        background: #e8edf4;
+        font-weight: 750;
+        cursor: pointer;
+      }
+
+      .file-button input {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .scan-result {
+        min-width: 112px;
+      }
+
+      .field small {
+        display: block;
+        margin-top: 6px;
+        color: var(--muted);
+        font-size: 0.82rem;
+      }
+
+      select,
+      input[type="color"] {
+        width: 100%;
+        height: 42px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: #fff;
+        color: var(--ink);
+        font: inherit;
+      }
+
+      input[type="color"] {
+        padding: 5px;
+      }
+
+      button {
+        border: 0;
+        border-radius: 6px;
+        min-height: 44px;
+        padding: 0 16px;
+        font: inherit;
+        font-weight: 750;
+        cursor: pointer;
+      }
+
+      .primary {
+        width: 100%;
+        margin-top: 18px;
+        color: #fff;
+        background: var(--accent);
+      }
+
+      .primary:hover {
+        background: var(--accent-strong);
+      }
+
+      .preview {
+        display: grid;
+        place-items: center;
+        min-height: 320px;
+        margin-top: 22px;
+        border: 1px dashed var(--line);
+        border-radius: 8px;
+        background: #fbfcfe;
+        padding: 18px;
+      }
+
+      canvas {
+        max-width: 100%;
+        height: auto;
+        image-rendering: pixelated;
+      }
+
+      .empty {
+        color: var(--muted);
+        text-align: center;
+        line-height: 1.5;
+      }
+
+      .actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-top: 14px;
+      }
+
+      .secondary {
+        color: var(--ink);
+        background: #e8edf4;
+      }
+
+      .status {
+        min-height: 22px;
+        margin-top: 12px;
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+
+      .status.error {
+        color: var(--danger);
+      }
+
+      @media (max-width: 800px) {
+        main {
+          grid-template-columns: 1fr;
+          align-items: start;
+          padding: 28px 0;
+        }
+
+        .intro h1 {
+          font-size: 2.5rem;
+        }
+      }
+
+      @media (max-width: 460px) {
+        .settings,
+        .scan-controls,
+        .camera-controls,
+        .actions {
+          grid-template-columns: 1fr;
+        }
+
+        .tool {
+          padding: 18px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="intro" aria-labelledby="page-title">
+        <h1 id="page-title">URL QR Code Generator</h1>
+        <p>
+          Paste any web address, tune the size and color, then save a crisp PNG
+          QR code for posters, menus, cards, packaging, or quick sharing.
+        </p>
+      </section>
+
+      <section class="tool" aria-label="QR code generator">
+        <form id="qr-form">
+          <div class="input-row">
+            <label for="url-input">Website URL</label>
+            <input
+              id="url-input"
+              type="url"
+              inputmode="url"
+              placeholder="https://example.com"
+              autocomplete="url"
+              required
+            />
+          </div>
+
+          <div class="settings">
+            <div class="field">
+              <label for="size-select">Size</label>
+              <select id="size-select">
+                <option value="256">256 px</option>
+                <option value="384" selected>384 px</option>
+                <option value="512">512 px</option>
+                <option value="768">768 px</option>
+              </select>
+              <small>PNG export size</small>
+            </div>
+
+            <div class="field">
+              <label for="color-input">QR color</label>
+              <input id="color-input" type="color" value="#18212f" />
+              <small>Use strong contrast</small>
+            </div>
+          </div>
+
+          <button class="primary" type="submit">Generate QR Code</button>
+        </form>
+
+        <div class="scan-panel">
+          <h2>Scan an existing QR code</h2>
+          <div class="scan-controls">
+            <label class="file-button" for="scan-input">
+              Upload QR Image
+              <input id="scan-input" type="file" accept="image/*" />
+            </label>
+            <button class="secondary scan-result" id="use-scan-button" type="button" disabled>
+              Use Result
+            </button>
+          </div>
+          <div class="camera-controls">
+            <button class="secondary" id="start-camera-button" type="button">
+              Start Camera
+            </button>
+            <button class="secondary" id="stop-camera-button" type="button" disabled>
+              Stop Camera
+            </button>
+          </div>
+          <video class="camera-preview" id="camera-preview" playsinline muted hidden></video>
+        </div>
+
+        <div class="preview" aria-live="polite">
+          <p class="empty" id="empty-state">Your QR code will appear here.</p>
+          <canvas id="qr-canvas" hidden></canvas>
+        </div>
+
+        <div class="actions">
+          <button class="secondary" id="download-button" type="button" disabled>
+            Download PNG
+          </button>
+          <button class="secondary" id="copy-button" type="button" disabled>
+            Copy URL
+          </button>
+        </div>
+
+        <p class="status" id="status"></p>
+      </section>
+    </main>
+
+    <script>
+      const form = document.querySelector("#qr-form");
+      const urlInput = document.querySelector("#url-input");
+      const sizeSelect = document.querySelector("#size-select");
+      const colorInput = document.querySelector("#color-input");
+      const canvas = document.querySelector("#qr-canvas");
+      const emptyState = document.querySelector("#empty-state");
+      const downloadButton = document.querySelector("#download-button");
+      const copyButton = document.querySelector("#copy-button");
+      const scanInput = document.querySelector("#scan-input");
+      const useScanButton = document.querySelector("#use-scan-button");
+      const startCameraButton = document.querySelector("#start-camera-button");
+      const stopCameraButton = document.querySelector("#stop-camera-button");
+      const cameraPreview = document.querySelector("#camera-preview");
+      const statusText = document.querySelector("#status");
+
+      let currentUrl = "";
+      let scannedValue = "";
+      let cameraStream = null;
+      let cameraScanTimer = 0;
+      const scanCanvas = document.createElement("canvas");
+      const scanContext = scanCanvas.getContext("2d", { willReadFrequently: true });
+
+      const QR_LEVEL_L = [
+        null,
+        { total: 26, data: 19, ec: 7, align: [] },
+        { total: 44, data: 34, ec: 10, align: [6, 18] },
+        { total: 70, data: 55, ec: 15, align: [6, 22] },
+        { total: 100, data: 80, ec: 20, align: [6, 26] },
+        { total: 134, data: 108, ec: 26, align: [6, 30] },
+      ];
+
+      const gfExp = new Array(512);
+      const gfLog = new Array(256);
+      let gfValue = 1;
+      for (let index = 0; index < 255; index++) {
+        gfExp[index] = gfValue;
+        gfLog[gfValue] = index;
+        gfValue <<= 1;
+        if (gfValue & 0x100) gfValue ^= 0x11d;
+      }
+      for (let index = 255; index < 512; index++) {
+        gfExp[index] = gfExp[index - 255];
+      }
+
+      function gfMultiply(left, right) {
+        if (left === 0 || right === 0) return 0;
+        return gfExp[gfLog[left] + gfLog[right]];
+      }
+
+      function reedSolomonGenerator(degree) {
+        let result = [1];
+        for (let degreeIndex = 0; degreeIndex < degree; degreeIndex++) {
+          const next = new Array(result.length + 1).fill(0);
+          for (let index = 0; index < result.length; index++) {
+            next[index] ^= result[index];
+            next[index + 1] ^= gfMultiply(result[index], gfExp[degreeIndex]);
+          }
+          result = next;
+        }
+        return result;
+      }
+
+      function reedSolomonRemainder(data, degree) {
+        const generator = reedSolomonGenerator(degree);
+        const result = new Array(degree).fill(0);
+
+        for (const byte of data) {
+          const factor = byte ^ result.shift();
+          result.push(0);
+          for (let index = 0; index < degree; index++) {
+            result[index] ^= gfMultiply(generator[index + 1], factor);
+          }
+        }
+
+        return result;
+      }
+
+      function appendBits(bits, value, length) {
+        for (let index = length - 1; index >= 0; index--) {
+          bits.push((value >>> index) & 1);
+        }
+      }
+
+      function getDataCodewords(text, spec) {
+        const bytes = new TextEncoder().encode(text);
+        if (bytes.length > spec.data - 2) {
+          throw new Error("This URL is too long for the built-in QR generator.");
+        }
+
+        const bits = [];
+        appendBits(bits, 0b0100, 4);
+        appendBits(bits, bytes.length, 8);
+        bytes.forEach((byte) => appendBits(bits, byte, 8));
+
+        const dataBits = spec.data * 8;
+        appendBits(bits, 0, Math.min(4, dataBits - bits.length));
+        while (bits.length % 8) bits.push(0);
+
+        const data = [];
+        for (let index = 0; index < bits.length; index += 8) {
+          data.push(Number.parseInt(bits.slice(index, index + 8).join(""), 2));
+        }
+
+        for (let padIndex = 0; data.length < spec.data; padIndex++) {
+          data.push(padIndex % 2 === 0 ? 0xec : 0x11);
+        }
+
+        return data;
+      }
+
+      function getVersionForText(text) {
+        const bytes = new TextEncoder().encode(text);
+        for (let version = 1; version < QR_LEVEL_L.length; version++) {
+          if (bytes.length <= QR_LEVEL_L[version].data - 2) return version;
+        }
+        throw new Error("This URL is too long. Try a shorter link.");
+      }
+
+      function makeMatrix(size) {
+        return Array.from({ length: size }, () => Array(size).fill(null));
+      }
+
+      function setModule(matrix, reserved, row, col, value, isReserved = true) {
+        if (row < 0 || col < 0 || row >= matrix.length || col >= matrix.length) return;
+        matrix[row][col] = value;
+        if (isReserved) reserved[row][col] = true;
+      }
+
+      function drawFinder(matrix, reserved, row, col) {
+        for (let r = -1; r <= 7; r++) {
+          for (let c = -1; c <= 7; c++) {
+            const outer = r >= 0 && r <= 6 && c >= 0 && c <= 6;
+            const center = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+            const value = outer && (r === 0 || r === 6 || c === 0 || c === 6 || center);
+            setModule(matrix, reserved, row + r, col + c, value);
+          }
+        }
+      }
+
+      function drawAlignment(matrix, reserved, centerRow, centerCol) {
+        for (let r = -2; r <= 2; r++) {
+          for (let c = -2; c <= 2; c++) {
+            const value = Math.max(Math.abs(r), Math.abs(c)) !== 1;
+            setModule(matrix, reserved, centerRow + r, centerCol + c, value);
+          }
+        }
+      }
+
+      function drawFunctionPatterns(matrix, reserved, version) {
+        const size = matrix.length;
+        drawFinder(matrix, reserved, 0, 0);
+        drawFinder(matrix, reserved, 0, size - 7);
+        drawFinder(matrix, reserved, size - 7, 0);
+
+        for (let index = 8; index < size - 8; index++) {
+          const value = index % 2 === 0;
+          setModule(matrix, reserved, 6, index, value);
+          setModule(matrix, reserved, index, 6, value);
+        }
+
+        for (const row of QR_LEVEL_L[version].align) {
+          for (const col of QR_LEVEL_L[version].align) {
+            if (reserved[row][col]) continue;
+            drawAlignment(matrix, reserved, row, col);
+          }
+        }
+
+        setModule(matrix, reserved, 4 * version + 9, 8, true);
+
+        for (let index = 0; index < 9; index++) {
+          if (index !== 6) {
+            setModule(matrix, reserved, 8, index, false);
+            setModule(matrix, reserved, index, 8, false);
+          }
+        }
+        for (let index = 0; index < 8; index++) {
+          setModule(matrix, reserved, 8, size - 1 - index, false);
+          setModule(matrix, reserved, size - 1 - index, 8, false);
+        }
+      }
+
+      function getFormatBits(mask) {
+        let value = (0b01 << 3) | mask;
+        let data = value << 10;
+        const divisor = 0x537;
+
+        for (let bit = 14; bit >= 10; bit--) {
+          if ((data >>> bit) & 1) data ^= divisor << (bit - 10);
+        }
+
+        return (((value << 10) | data) ^ 0x5412) & 0x7fff;
+      }
+
+      function drawFormatBits(matrix, reserved, mask) {
+        const size = matrix.length;
+        const bits = getFormatBits(mask);
+        const first = [
+          [8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 7],
+          [8, 8], [7, 8], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8],
+        ];
+        const second = [
+          [size - 1, 8], [size - 2, 8], [size - 3, 8], [size - 4, 8],
+          [size - 5, 8], [size - 6, 8], [size - 7, 8], [8, size - 8],
+          [8, size - 7], [8, size - 6], [8, size - 5], [8, size - 4],
+          [8, size - 3], [8, size - 2], [8, size - 1],
+        ];
+
+        first.forEach(([row, col], index) => setModule(matrix, reserved, row, col, Boolean((bits >>> index) & 1)));
+        second.forEach(([row, col], index) => setModule(matrix, reserved, row, col, Boolean((bits >>> index) & 1)));
+      }
+
+      function maskBit(mask, row, col) {
+        switch (mask) {
+          case 0: return (row + col) % 2 === 0;
+          case 1: return row % 2 === 0;
+          case 2: return col % 3 === 0;
+          case 3: return (row + col) % 3 === 0;
+          default: return (Math.floor(row / 2) + Math.floor(col / 3)) % 2 === 0;
+        }
+      }
+
+      function placeData(matrix, reserved, codewords, mask) {
+        const bits = codewords.flatMap((byte) =>
+          Array.from({ length: 8 }, (_, index) => Boolean((byte >>> (7 - index)) & 1)),
+        );
+        const size = matrix.length;
+        let bitIndex = 0;
+        let upward = true;
+
+        for (let right = size - 1; right >= 1; right -= 2) {
+          if (right === 6) right--;
+          for (let step = 0; step < size; step++) {
+            const row = upward ? size - 1 - step : step;
+            for (let offset = 0; offset < 2; offset++) {
+              const col = right - offset;
+              if (reserved[row][col]) continue;
+              const bit = bitIndex < bits.length ? bits[bitIndex++] : false;
+              matrix[row][col] = bit !== maskBit(mask, row, col);
+            }
+          }
+          upward = !upward;
+        }
+      }
+
+      function scoreMatrix(matrix) {
+        const size = matrix.length;
+        let score = 0;
+
+        for (let row = 0; row < size; row++) {
+          let runColor = matrix[row][0];
+          let runLength = 1;
+          for (let col = 1; col < size; col++) {
+            if (matrix[row][col] === runColor) runLength++;
+            else {
+              if (runLength >= 5) score += 3 + runLength - 5;
+              runColor = matrix[row][col];
+              runLength = 1;
+            }
+          }
+          if (runLength >= 5) score += 3 + runLength - 5;
+        }
+
+        for (let col = 0; col < size; col++) {
+          let runColor = matrix[0][col];
+          let runLength = 1;
+          for (let row = 1; row < size; row++) {
+            if (matrix[row][col] === runColor) runLength++;
+            else {
+              if (runLength >= 5) score += 3 + runLength - 5;
+              runColor = matrix[row][col];
+              runLength = 1;
+            }
+          }
+          if (runLength >= 5) score += 3 + runLength - 5;
+        }
+
+        for (let row = 0; row < size - 1; row++) {
+          for (let col = 0; col < size - 1; col++) {
+            const color = matrix[row][col];
+            if (
+              color === matrix[row][col + 1] &&
+              color === matrix[row + 1][col] &&
+              color === matrix[row + 1][col + 1]
+            ) {
+              score += 3;
+            }
+          }
+        }
+
+        const dark = matrix.flat().filter(Boolean).length;
+        score += Math.floor(Math.abs((dark * 20) / (size * size) - 10)) * 10;
+        return score;
+      }
+
+      function buildQrMatrix(text) {
+        const version = getVersionForText(text);
+        const spec = QR_LEVEL_L[version];
+        const data = getDataCodewords(text, spec);
+        const codewords = data.concat(reedSolomonRemainder(data, spec.ec));
+        let bestMatrix = null;
+        let bestScore = Infinity;
+
+        for (let mask = 0; mask < 5; mask++) {
+          const size = version * 4 + 17;
+          const matrix = makeMatrix(size);
+          const reserved = makeMatrix(size).map((row) => row.map(() => false));
+          drawFunctionPatterns(matrix, reserved, version);
+          placeData(matrix, reserved, codewords, mask);
+          drawFormatBits(matrix, reserved, mask);
+          const score = scoreMatrix(matrix);
+
+          if (score < bestScore) {
+            bestScore = score;
+            bestMatrix = matrix;
+          }
+        }
+
+        return bestMatrix;
+      }
+
+      function drawQrToCanvas(text, options) {
+        if (!window.qrcode) {
+          throw new Error("The local QR generator file did not load.");
+        }
+
+        const qr = qrcode(0, "M");
+        qr.addData(text);
+        qr.make();
+        const matrix = Array.from({ length: qr.getModuleCount() }, (_, row) =>
+          Array.from({ length: qr.getModuleCount() }, (_, col) => qr.isDark(row, col)),
+        );
+        const quietZone = options.margin ?? 2;
+        const moduleCount = matrix.length + quietZone * 2;
+        const scale = Math.max(1, Math.floor(options.width / moduleCount));
+        const pixelSize = moduleCount * scale;
+        const context = canvas.getContext("2d");
+
+        canvas.width = pixelSize;
+        canvas.height = pixelSize;
+        context.fillStyle = options.light;
+        context.fillRect(0, 0, pixelSize, pixelSize);
+        context.fillStyle = options.dark;
+
+        matrix.forEach((row, rowIndex) => {
+          row.forEach((isDark, colIndex) => {
+            if (!isDark) return;
+            context.fillRect(
+              (colIndex + quietZone) * scale,
+              (rowIndex + quietZone) * scale,
+              scale,
+              scale,
+            );
+          });
+        });
+      }
+
+      function normalizeUrl(value) {
+        const trimmed = value.trim();
+        if (!trimmed) return "";
+        const withProtocol = /^https?:\/\//i.test(trimmed)
+          ? trimmed
+          : `https://${trimmed}`;
+        const parsed = new URL(withProtocol);
+
+        if (!["http:", "https:"].includes(parsed.protocol)) {
+          throw new Error("Use a valid http or https URL.");
+        }
+
+        return parsed.href;
+      }
+
+      function looksLikeDomain(value) {
+        return /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(value.trim());
+      }
+
+      function getUrlFromQrValue(value) {
+        const trimmed = value.trim();
+        if (/^https?:\/\//i.test(trimmed) || looksLikeDomain(trimmed)) {
+          return normalizeUrl(trimmed);
+        }
+
+        throw new Error("That QR code does not contain a web URL.");
+      }
+
+      function setStatus(message, isError = false) {
+        statusText.textContent = message;
+        statusText.classList.toggle("error", isError);
+      }
+
+      async function useScannedQrValue(value, message) {
+        scannedValue = value || "";
+        const scannedUrl = getUrlFromQrValue(scannedValue);
+        urlInput.value = scannedUrl;
+        useScanButton.disabled = false;
+        await generateQr();
+        setStatus(message);
+      }
+
+      function scanQrFromSource(source, width, height) {
+        if (!window.jsQR) {
+          throw new Error("The local QR scanner file did not load.");
+        }
+
+        scanCanvas.width = width;
+        scanCanvas.height = height;
+        scanContext.drawImage(source, 0, 0, width, height);
+
+        const imageData = scanContext.getImageData(0, 0, width, height);
+        const code = jsQR(imageData.data, imageData.width, imageData.height, {
+          inversionAttempts: "attemptBoth",
+        });
+
+        return code?.data || "";
+      }
+
+      async function generateQr() {
+        try {
+          const normalizedUrl = normalizeUrl(urlInput.value);
+          const size = Number(sizeSelect.value);
+
+          drawQrToCanvas(normalizedUrl, {
+            width: size,
+            margin: 2,
+            dark: colorInput.value,
+            light: "#ffffff",
+          });
+
+          currentUrl = normalizedUrl;
+          urlInput.value = normalizedUrl;
+          canvas.hidden = false;
+          emptyState.hidden = true;
+          downloadButton.disabled = false;
+          copyButton.disabled = false;
+          setStatus("QR code ready.");
+        } catch (error) {
+          setStatus(error.message || "Could not generate a QR code.", true);
+        }
+      }
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        generateQr();
+      });
+
+      [sizeSelect, colorInput].forEach((control) => {
+        control.addEventListener("change", () => {
+          if (currentUrl) generateQr();
+        });
+      });
+
+      downloadButton.addEventListener("click", () => {
+        const link = document.createElement("a");
+        link.download = "url-qr-code.png";
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+      });
+
+      copyButton.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(currentUrl);
+          setStatus("URL copied.");
+        } catch {
+          setStatus("Copy is not available in this browser.", true);
+        }
+      });
+
+      scanInput.addEventListener("change", async () => {
+        const file = scanInput.files?.[0];
+        scannedValue = "";
+        useScanButton.disabled = true;
+
+        if (!file) return;
+
+        try {
+          const image = await createImageBitmap(file);
+          const qrValue = scanQrFromSource(image, image.width, image.height);
+
+          if (!qrValue) {
+            throw new Error("No QR code was found in that image.");
+          }
+
+          await useScannedQrValue(qrValue, "Scanned QR URL and generated a new code.");
+        } catch (error) {
+          setStatus(error.message || "Could not scan that QR image.", true);
+        } finally {
+          scanInput.value = "";
+        }
+      });
+
+      useScanButton.addEventListener("click", async () => {
+        try {
+          urlInput.value = getUrlFromQrValue(scannedValue);
+          await generateQr();
+        } catch (error) {
+          setStatus(error.message || "Could not use that scanned QR value.", true);
+        }
+      });
+
+      function stopCamera() {
+        if (cameraScanTimer) {
+          window.clearInterval(cameraScanTimer);
+          cameraScanTimer = 0;
+        }
+
+        if (cameraStream) {
+          cameraStream.getTracks().forEach((track) => track.stop());
+          cameraStream = null;
+        }
+
+        cameraPreview.pause();
+        cameraPreview.srcObject = null;
+        cameraPreview.hidden = true;
+        startCameraButton.disabled = false;
+        stopCameraButton.disabled = true;
+      }
+
+      startCameraButton.addEventListener("click", async () => {
+        try {
+          if (!navigator.mediaDevices?.getUserMedia) {
+            throw new Error("Camera access is not available in this browser.");
+          }
+
+          cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "environment" },
+            audio: false,
+          });
+
+          cameraPreview.srcObject = cameraStream;
+          cameraPreview.hidden = false;
+          startCameraButton.disabled = true;
+          stopCameraButton.disabled = false;
+          setStatus("Point the camera at a QR code.");
+          await cameraPreview.play();
+
+          cameraScanTimer = window.setInterval(async () => {
+            if (!cameraStream || cameraPreview.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+
+            try {
+              const qrValue = scanQrFromSource(
+                cameraPreview,
+                cameraPreview.videoWidth,
+                cameraPreview.videoHeight,
+              );
+              if (!qrValue) return;
+
+              stopCamera();
+              await useScannedQrValue(qrValue, "Camera scanned QR URL and generated a new code.");
+            } catch (error) {
+              stopCamera();
+              setStatus(error.message || "Could not scan from the camera.", true);
+            }
+          }, 450);
+        } catch (error) {
+          stopCamera();
+          setStatus(error.message || "Could not start the camera.", true);
+        }
+      });
+
+      stopCameraButton.addEventListener("click", () => {
+        stopCamera();
+        setStatus("Camera stopped.");
+      });
+    </script>
+  </body>
+</html>
